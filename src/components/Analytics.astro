@@ -13,6 +13,35 @@
   }
   var isInternal = /(?:^|;\s*)gg_internal=1(?:;|$)/.test(document.cookie);
 
+  // First touch: same gg_ft cookie as chadgracia/trades and CRMDealDetails (ft_cookie there).
+  // <channel>~<host>~<path>~<YYYYMMDD>; first known channel wins. No personal data.
+  (function () {
+    try {
+      var old = (document.cookie.match(/(?:^|;\s*)gg_ft=([a-z]+)~/) || [])[1];
+      if (isInternal || (old && old !== 'direct')) return;
+      var h = '';
+      try { h = new URL(document.referrer).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) {}
+      var utm = (ggParams.get('utm_source') || '').toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 40);
+      var ai = /(^|\.)(chatgpt\.com|chat\.openai\.com|claude\.ai|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com|copilot\.com|grok\.com|x\.ai|meta\.ai|chat\.deepseek\.com|chat\.mistral\.ai|you\.com|notebooklm\.google\.com)$/;
+      var mail = /(^|\.)(mail\.google\.com|outlook\.live\.com|outlook\.office\.com|outlook\.office365\.com|mail\.yahoo\.com|lambda-url\.us-east-1\.on\.aws)$/;
+      var search = /(^|\.)(google|bing|duckduckgo|yahoo|ecosia|yandex|baidu|startpage|qwant|kagi|search\.brave)\.[a-z.]{2,6}$/;
+      var ch, host = h;
+      if (ai.test(h) || ai.test(utm)) { ch = 'ai'; host = ai.test(h) ? h : utm; }
+      else if (mail.test(h) || /^(mailer|newsletter|email)$/.test(utm)) { ch = 'email'; host = h || utm; }
+      else if (/(^|\.)(linkedin\.com|lnkd\.in)$/.test(h) || utm.indexOf('linkedin') > -1) { ch = 'linkedin'; host = 'linkedin.com'; }
+      else if (search.test(h)) ch = 'search';
+      else if (h === 'graciagroup.com') ch = 'website';
+      else if (/(^|\.)(graciagroup\.com|amazoncognito\.com)$/.test(h)) return;
+      else if (h) { ch = 'referral'; host = h.replace(/[^a-z0-9.-]/g, '').slice(0, 60); }
+      else ch = 'direct';
+      if (old && ch === 'direct') return;
+      var path = location.pathname.replace(/[^A-Za-z0-9\/_.-]/g, '').slice(0, 80) || '/';
+      document.cookie = 'gg_ft=' + ch + '~' + host + '~' + path + '~' +
+        new Date().toISOString().slice(0, 10).replace(/-/g, '') +
+        '; Max-Age=15552000; Path=/; Domain=.graciagroup.com; Secure; SameSite=Lax';
+    } catch (e) {}
+  })();
+
   if (isInternal) {
     gtag('config', 'G-L9JN3TRR2S', { traffic_type: 'internal' });
   } else {
